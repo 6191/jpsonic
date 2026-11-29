@@ -72,7 +72,7 @@ public class ApiSecurityConfig {
             .addFilterBefore(restRPPFilter, UsernamePasswordAuthenticationFilter.class)
 
             // Disable CSRF protection for requests matching csrfMatcher
-            .csrf(csrf -> csrf.ignoringRequestMatchers(csrfMatcher))
+            .csrf(csrf -> csrf.requireCsrfProtectionMatcher(csrfMatcher))
 
             // Allow framing only from the same origin
             .headers(config -> config.frameOptions(FrameOptionsConfig::sameOrigin))
