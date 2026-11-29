@@ -31,6 +31,7 @@ var currentStreamUrl = null;
 
 // Current song being played
 var currentSong = null;
+var currentSongIndex = -1;
 
 // Is autorepeat enabled?
 var repeatEnabled = false;
@@ -405,7 +406,10 @@ function onRemoveSelected() {
 }
 
 function onRearrange(indexes) {
-    playQueueService.rearrange(indexes, playQueueCallback);
+    playQueueService.rearrange(indexes, function(playQueue) {
+        currentSongIndex = indexes.indexOf(getCurrentSongIndex());
+        playQueueCallback(playQueue);
+    });
 }
 function onToggleRepeat() {
     playQueueService.toggleRepeat(playQueueCallback);
@@ -542,7 +546,7 @@ function playQueueCallback(playQueue) {
             $("#songIndex" + id).hide();
         }
 
-        if ($("#playingStateReceiver" + id) && song.streamUrl == currentStreamUrl) {
+        if ($("#playingStateReceiver" + id) && i == getCurrentSongIndex()) {
             $("#playingStateReceiver" + id).show();
         }
         if ($("#title" + id)) {
@@ -714,6 +718,7 @@ function preparePlayer(index, position) {
 
     // Set the current song, index and URL as global variables
     currentSong = songs[index];
+    currentSongIndex = Number(index);
     currentStreamUrl = currentSong.streamUrl;
 
     // Run player-specific preparation code
@@ -793,7 +798,7 @@ function onPlayingStateUpdated() {
         if (receiver) {
             $(receiver).removeClass('paused');
             $(receiver).removeClass('playing');
-            if (song.streamUrl == currentStreamUrl) {
+            if (i == getCurrentSongIndex()) {
                 if($("#audioPlayer").get(0).paused) {
                     top.onChangeCurrentSong(null);
                     $(receiver).addClass('paused');
@@ -806,11 +811,25 @@ function onPlayingStateUpdated() {
 }
 
 function getCurrentSongIndex() {
+    if (!songs || songs.length === 0) {
+        currentSongIndex = -1;
+        return -1;
+    }
+
+    if (currentSongIndex >= 0 &&
+        currentSongIndex < songs.length &&
+        songs[currentSongIndex].streamUrl == currentStreamUrl) {
+        return currentSongIndex;
+    }
+
     for (var i = 0; i < songs.length; i++) {
         if (songs[i].streamUrl == currentStreamUrl) {
+            currentSongIndex = i;
             return i;
         }
     }
+
+    currentSongIndex = -1;
     return -1;
 }
 
