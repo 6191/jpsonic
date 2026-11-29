@@ -272,7 +272,8 @@ public class MediaFile implements Orderable, Indexable {
         if (isFile()) {
             return PlayerUtils.defaultIfNull(title, PathInspector.getBaseName(pathString));
         }
-        return PathInspector.getBaseName(pathString);
+        Path fileName = Path.of(pathString).getFileName();
+        return fileName == null ? pathString : fileName.toString();
     }
 
     public @Nullable Integer getDiscNumber() {
