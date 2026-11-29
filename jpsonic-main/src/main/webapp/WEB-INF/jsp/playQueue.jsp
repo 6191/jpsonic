@@ -4,7 +4,7 @@
 <%@ include file="head.jsp" %>
 <%@ include file="jquery.jsp" %>
 <script src="<c:url value='/script/utils.js'/>"></script>
-<script src="<c:url value='/dwr/engine.js'/>"></script>
+<%@ include file="dwr.jsp" %>
 <script src="<c:url value='/dwr/interface/playQueueService.js'/>"></script>
 <script src="<c:url value='/dwr/interface/playlistService.js'/>"></script>
 <script src="<c:url value='/dwr/util.js'/>"></script>

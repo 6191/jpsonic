@@ -4,7 +4,7 @@
 <head>
 <%@ include file="head.jsp" %>
 <%@ include file="jquery.jsp" %>
-<script src="<c:url value='/dwr/engine.js'/>"></script>
+<%@ include file="dwr.jsp" %>
 <script src="<c:url value='/dwr/interface/starService.js'/>"></script>
 <c:if test="${model.useCast}">
     <script src="<c:url value='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'/>"></script>
