@@ -91,6 +91,7 @@ public class PodcastChannelController {
                     episode.getTitle(), episode.getDescription(), episode.getPublishDate(),
                     episode.getDuration(), episode.getBytesTotal(), episode.getBytesDownloaded(),
                     episode.getStatus(), episode.getErrorMessage());
+            setMediaFileId(episode.getMediaFileId());
         }
 
         public @Nullable ZonedDateTime getPublishDateWithZone() {
