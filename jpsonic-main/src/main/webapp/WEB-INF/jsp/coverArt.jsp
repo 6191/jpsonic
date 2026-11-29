@@ -59,7 +59,7 @@ PARAMETERS
                 <c:param name="id" value="${param.albumId}"/>
             </c:if>
             <c:if test="${not empty param.podcastChannelId}">
-                <c:param name="id" value="pod-${param.podcastChannelId}"/>
+                <c:param name="id" value="po-${param.podcastChannelId}"/>
             </c:if>
             <c:if test="${not empty param.playlistId}">
                 <c:param name="id" value="pl-${param.playlistId}"/>
