@@ -7,7 +7,7 @@
     #progressBar {width: 350px; height: 10px; border: 1px solid black; display:none;}
     #progressBarContent {width: 0; height: 10px; background: url("<c:url value="/icons/progress.png"/>") repeat;}
 </style>
-<script src="<c:url value='/dwr/engine.js'/>"></script>
+<%@ include file="dwr.jsp" %>
 <script src="<c:url value='/dwr/interface/transferService.js'/>"></script>
 <script src="<c:url value='/dwr/util.js'/>"></script>
 <script src="<c:url value='/script/jpsonic/onSceneChanged.js'/>"></script>

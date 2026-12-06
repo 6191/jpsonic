@@ -220,7 +220,7 @@ public class StatusService {
             remotePlays.removeIf(PlayStatus::isExpired);
             remotePlays.add(playStatus);
         } finally {
-            remotelock.lock();
+            remotelock.unlock();
         }
     }
 
@@ -305,7 +305,7 @@ public class StatusService {
         }
 
         public boolean isExpired() {
-            return now().minus(6, ChronoUnit.HOURS).isBefore(time);
+            return now().minus(6, ChronoUnit.HOURS).isAfter(time);
         }
 
         public long getMinutesAgo() {

@@ -82,6 +82,7 @@ import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
 import org.jdom2.Namespace;
+import org.jdom2.input.SAXBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -356,7 +357,10 @@ public class PodcastServiceImpl implements PodcastService {
             PodcastChannel channel) {
         return (response) -> {
             try {
-                Document document = createSAXBuilder().build(response.getEntity().getContent());
+                SAXBuilder builder = createSAXBuilder();
+                builder.setProperty("jdk.xml.maxGeneralEntitySizeLimit", "1000000");
+                builder.setProperty("jdk.xml.totalEntitySizeLimit", "1000000");
+                Document document = builder.build(response.getEntity().getContent());
                 Element channelElement = document.getRootElement().getChild("channel");
                 channel.setTitle(removeMarkup(channelElement.getChildTextTrim("title")));
                 channel

@@ -6,7 +6,7 @@
 <html><head>
 <%@ include file="head.jsp" %>
 <%@ include file="jquery.jsp" %>
-<script src="<c:url value='/dwr/engine.js'/>"></script>
+<%@ include file="dwr.jsp" %>
 <script src="<c:url value='/dwr/interface/starService.js'/>"></script>
 <script src="<c:url value='/dwr/interface/playlistService.js'/>"></script>
 <script src="<c:url value='/dwr/interface/multiService.js'/>"></script>

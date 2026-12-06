@@ -2,7 +2,7 @@
 
 <html><head>
 <%@ include file="head.jsp" %>
-<script src="<c:url value='/dwr/engine.js'/>"></script>
+<%@ include file="dwr.jsp" %>
 <script src="<c:url value='/dwr/interface/tagService.js'/>"></script>
 <script src="<c:url value='/dwr/util.js'/>"></script>
 <script>
