@@ -18,6 +18,7 @@ COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/service/scrobbler/ListenBrain
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/infrastructure/scanner/PodcastServiceImpl.java /src/PodcastServiceImpl.java
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/PodcastChannelController.java /src/
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/PodcastChannelsController.java /src/
+COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/SubsonicRESTController.java /src/
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/persistence/api/entity/MediaFile.java /src/
 
 RUN mkdir -p /patch && \
@@ -30,6 +31,7 @@ RUN mkdir -p /patch && \
       /src/PodcastServiceImpl.java \
       /src/PodcastChannelController.java \
       /src/PodcastChannelsController.java \
+      /src/SubsonicRESTController.java \
       /src/MediaFile.java
 
 COPY install/docker/local-115.2.0/PatchMediaFile.java install/docker/local-115.2.0/TestMediaFile.java /tools/

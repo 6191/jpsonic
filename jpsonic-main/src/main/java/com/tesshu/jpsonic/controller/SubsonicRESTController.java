@@ -25,6 +25,10 @@ import static com.tesshu.jpsonic.feature.auth.rest.RESTRequestParameterProcessin
 import static com.tesshu.jpsonic.util.PlayerUtils.now;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -108,6 +112,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.codec.DecoderException;
 import org.apache.commons.lang3.StringUtils;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.apache.hc.core5.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -2690,17 +2695,99 @@ public class SubsonicRESTController {
         return ResponseEntity.status(HttpStatus.SC_GONE).body(NO_LONGER_SUPPORTED);
     }
 
+    private @Nullable String findLocalLyrics(HttpServletRequest request,
+            @Nullable String artist, @Nullable String title) {
+        if (StringUtils.isBlank(artist) || StringUtils.isBlank(title)) {
+            return null;
+        }
+
+        String username = userService.getCurrentUserStrict(request).getUsername();
+        var musicFolders = musicFolderService.getMusicFoldersForUser(username, null);
+        if (musicFolders.isEmpty()) {
+            return null;
+        }
+
+        // Fetch one extra candidate so a truncated result cannot appear unique.
+        List<MediaFile> candidates;
+        try {
+            var criteria = director.construct(title, 0, 101, false, musicFolders, IndexType.SONG);
+            candidates = mediaSearchProvider.search(criteria).getMediaFiles();
+        } catch (IOException e) {
+            LOG.debug("Unable to search for local lyrics", e);
+            return null;
+        }
+        if (candidates.size() > 100) {
+            return null;
+        }
+
+        var matches = candidates.stream()
+            .filter(MediaFile::isFile)
+            .filter(song -> artist.strip().equalsIgnoreCase(StringUtils.trimToEmpty(song.getArtist())))
+            .filter(song -> title.strip().equalsIgnoreCase(StringUtils.trimToEmpty(song.getTitle())))
+            .filter(song -> libraryAccessPolicy.isFolderAccessAllowed(song, username))
+            .limit(2)
+            .toList();
+
+        if (matches.size() != 1) {
+            return null;
+        }
+        return readLrcSidecar(matches.get(0));
+    }
+
+    private static @Nullable String readLrcSidecar(MediaFile song) {
+        var audio = song.toPath();
+        String filename = audio.getFileName().toString();
+        int extension = filename.lastIndexOf('.');
+        String stem = extension > 0 ? filename.substring(0, extension) : filename;
+        var sidecar = audio.resolveSibling(stem + ".lrc");
+
+        if (!Files.isRegularFile(sidecar, LinkOption.NOFOLLOW_LINKS)) {
+            return null;
+        }
+
+        int maxBytes = 256 * 1024;
+        try (var input = Files.newInputStream(sidecar, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = input.readNBytes(maxBytes + 1);
+            if (bytes.length > maxBytes) {
+                return null;
+            }
+
+            String lrc = StandardCharsets.UTF_8.newDecoder()
+                .decode(ByteBuffer.wrap(bytes)).toString();
+            if (lrc.startsWith("\uFEFF")) {
+                lrc = lrc.substring(1);
+            }
+
+            String lyrics = lrc.lines()
+                .filter(line -> !line.strip().matches("\\[[A-Za-z][A-Za-z0-9_-]*:[^\\]]*\\]"))
+                .map(line -> line.replaceFirst("^(?:\\[\\d+:\\d{2}(?:[.:]\\d+)?\\])+", ""))
+                .collect(java.util.stream.Collectors.joining("\n"))
+                .strip();
+            return lyrics.isEmpty() ? null : lyrics;
+        } catch (IOException e) {
+            LOG.debug("Unable to read local lyrics for media file {}", song.getId(), e);
+            return null;
+        }
+    }
+
     @RequestMapping({ "/getLyrics", "/getLyrics.view" })
     public void getLyrics(HttpServletRequest req, HttpServletResponse response) {
         HttpServletRequest request = wrapRequest(req);
         String artist = request.getParameter(Attributes.Request.ARTIST.value());
         String title = request.getParameter(Attributes.Request.TITLE.value());
-        LyricsInfo lyrics = lyricsService.getLyrics(artist, title);
+        String localLyrics = findLocalLyrics(request, artist, title);
 
         Lyrics result = new Lyrics();
-        result.setArtist(lyrics.getArtist());
-        result.setTitle(lyrics.getTitle());
-        result.setContent(lyrics.getLyrics());
+        if (localLyrics != null) {
+            result.setArtist(artist);
+            result.setTitle(title);
+            result.setContent(localLyrics);
+        } else {
+            LyricsInfo lyrics = lyricsService.getLyrics(artist, title);
+            result.setArtist(lyrics.getArtist());
+            result.setTitle(lyrics.getTitle());
+            result.setContent(lyrics.getLyrics());
+        }
 
         Response res = createResponse();
         res.setLyrics(result);
