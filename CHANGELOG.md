@@ -3,6 +3,12 @@
 # jpsonic/jpsonic
 # -->
 
+## v115.2.0-2（フォーク）
+
+- OpenSubsonic `songLyrics` v1に対応しました。`getLyricsBySongId` は既存の曲ID解決とアクセス権の確認を使い、同名のUTF-8 LRCから同期歌詞の開始時刻をミリ秒で返します。時刻タグがない場合は非同期歌詞を返します。
+- `getOpenSubsonicExtensions` に `songLyrics` v1の通知を追加しました。従来の `getLyrics` は共通のLRC読み込みを使い、時刻タグを除いた本文と既存のフォールバックを維持します。
+- フォーク用Dockerfileで新しい歌詞APIをビルドできるようにしました。Symfoniumで非同期表示と行同期を、Substreamerで拡張の認識と歌詞本文の表示を確認しました。
+
 ## v115.2.0
 
 ### 🐛 Bug Fixes & Improvements

@@ -25,10 +25,6 @@ import static com.tesshu.jpsonic.feature.auth.rest.RESTRequestParameterProcessin
 import static com.tesshu.jpsonic.util.PlayerUtils.now;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -67,6 +63,7 @@ import com.tesshu.jpsonic.feature.i18n.AirsonicLocaleResolver;
 import com.tesshu.jpsonic.feature.stream.DownloadController;
 import com.tesshu.jpsonic.feature.stream.StreamController;
 import com.tesshu.jpsonic.infrastructure.filesystem.MediaTypeDetector;
+import com.tesshu.jpsonic.infrastructure.metadata.BuildInfoProvider;
 import com.tesshu.jpsonic.infrastructure.scanner.HttpSearchCriteriaDirector;
 import com.tesshu.jpsonic.infrastructure.scanner.IndexType;
 import com.tesshu.jpsonic.infrastructure.scanner.MediaSearchProvider;
@@ -198,10 +195,13 @@ public class SubsonicRESTController {
     private static final String MSG_PODCAST_NOT_AUTHORIZED = " is not authorized to administrate podcasts.";
     private static final String MSG_SCANNING_NOW = "The feature cannot be used being scanning.";
     private static final String MSG_NO_USER = "No such user: ";
+    private static final List<OpenSubsonicResponse.Extension> OPEN_SUBSONIC_EXTENSIONS = List
+        .of(new OpenSubsonicResponse.Extension("songLyrics", List.of(1)));
 
     private static final long LIMIT_OF_HISTORY_TO_BE_PRESENTED = 60;
 
     private final SettingsFacade settingsFacade;
+    private final BuildInfoProvider buildInfoProvider;
     private final ServerLocaleProvider serverLocaleProvider;
     private final MusicFolderService musicFolderService;
     private final LibraryAccessPolicy libraryAccessPolicy;
@@ -260,9 +260,10 @@ public class SubsonicRESTController {
             MediaFileDao mediaFileDao, ArtistDao artistDao, AlbumDao albumDao,
             BookmarkService bookmarkService, PlayQueueDao playQueueDao,
             MediaScannerService mediaScannerService, AirsonicLocaleResolver airsonicLocaleResolver,
-            HttpSearchCriteriaDirector director) {
+            HttpSearchCriteriaDirector director, BuildInfoProvider buildInfoProvider) {
         super();
         this.settingsFacade = settingsFacade;
+        this.buildInfoProvider = buildInfoProvider;
         this.serverLocaleProvider = serverLocaleProvider;
         this.musicFolderService = musicFolderService;
         this.libraryAccessPolicy = libraryAccessPolicy;
@@ -312,8 +313,14 @@ public class SubsonicRESTController {
 
     @RequestMapping({ "/ping", "/ping.view" })
     public void ping(HttpServletRequest request, HttpServletResponse response) {
-        Response res = createResponse();
-        jaxbWriter.writeResponse(request, response, res);
+        jaxbWriter.writeOpenSubsonicResponse(request, response, createOpenSubsonicResponse());
+    }
+
+    @RequestMapping({ "/getOpenSubsonicExtensions", "/getOpenSubsonicExtensions.view" })
+    public void getOpenSubsonicExtensions(HttpServletRequest request, HttpServletResponse response) {
+        OpenSubsonicResponse res = createOpenSubsonicResponse();
+        res.setExtensions(OPEN_SUBSONIC_EXTENSIONS);
+        jaxbWriter.writeOpenSubsonicResponse(request, response, res);
     }
 
     /**
@@ -853,24 +860,36 @@ public class SubsonicRESTController {
             throws ServletRequestBindingException {
 
         HttpServletRequest request = wrapRequest(req);
-        int id = ServletRequestUtils
-            .getRequiredIntParameter(request, Attributes.Request.ID.value());
-        MediaFile song = mediaFileDao.getMediaFile(id);
-        if (song == null || song.isDirectory()) {
-            writeError(request, response, ErrorCode.NOT_FOUND, "Song not found.");
-            return;
-        }
-
-        String username = userService.getCurrentUsername(request);
-        if (!libraryAccessPolicy.isFolderAccessAllowed(song, username)) {
-            writeError(request, response, ErrorCode.NOT_AUTHORIZED, "Access denied");
+        var accessibleSong = resolveAccessibleSong(request, response);
+        if (accessibleSong == null) {
             return;
         }
 
         Player player = playerService.getPlayer(request, response);
         Response res = createResponse();
-        res.setSong(createJaxbChild(player, song, username));
+        res.setSong(createJaxbChild(player, accessibleSong.song(), accessibleSong.username()));
         jaxbWriter.writeResponse(request, response, res);
+    }
+
+    private record AccessibleSong(MediaFile song, String username) {
+    }
+
+    private @Nullable AccessibleSong resolveAccessibleSong(HttpServletRequest request,
+            HttpServletResponse response) throws ServletRequestBindingException {
+        int id = ServletRequestUtils
+            .getRequiredIntParameter(request, Attributes.Request.ID.value());
+        MediaFile song = mediaFileDao.getMediaFile(id);
+        if (song == null || song.isDirectory()) {
+            writeError(request, response, ErrorCode.NOT_FOUND, "Song not found.");
+            return null;
+        }
+
+        String username = userService.getCurrentUsername(request);
+        if (!libraryAccessPolicy.isFolderAccessAllowed(song, username)) {
+            writeError(request, response, ErrorCode.NOT_AUTHORIZED, "Access denied");
+            return null;
+        }
+        return new AccessibleSong(song, username);
     }
 
     @RequestMapping({ "/getMusicDirectory", "/getMusicDirectory.view" })
@@ -2731,43 +2750,21 @@ public class SubsonicRESTController {
         if (matches.size() != 1) {
             return null;
         }
-        return readLrcSidecar(matches.get(0));
+        return LrcLyrics.legacyText(LrcLyrics.read(matches.get(0)));
     }
 
-    private static @Nullable String readLrcSidecar(MediaFile song) {
-        var audio = song.toPath();
-        String filename = audio.getFileName().toString();
-        int extension = filename.lastIndexOf('.');
-        String stem = extension > 0 ? filename.substring(0, extension) : filename;
-        var sidecar = audio.resolveSibling(stem + ".lrc");
-
-        if (!Files.isRegularFile(sidecar, LinkOption.NOFOLLOW_LINKS)) {
-            return null;
+    @RequestMapping({ "/getLyricsBySongId", "/getLyricsBySongId.view" })
+    public void getLyricsBySongId(HttpServletRequest req, HttpServletResponse response)
+            throws ServletRequestBindingException {
+        HttpServletRequest request = wrapRequest(req);
+        var accessibleSong = resolveAccessibleSong(request, response);
+        if (accessibleSong == null) {
+            return;
         }
-
-        int maxBytes = 256 * 1024;
-        try (var input = Files.newInputStream(sidecar, LinkOption.NOFOLLOW_LINKS)) {
-            byte[] bytes = input.readNBytes(maxBytes + 1);
-            if (bytes.length > maxBytes) {
-                return null;
-            }
-
-            String lrc = StandardCharsets.UTF_8.newDecoder()
-                .decode(ByteBuffer.wrap(bytes)).toString();
-            if (lrc.startsWith("\uFEFF")) {
-                lrc = lrc.substring(1);
-            }
-
-            String lyrics = lrc.lines()
-                .filter(line -> !line.strip().matches("\\[[A-Za-z][A-Za-z0-9_-]*:[^\\]]*\\]"))
-                .map(line -> line.replaceFirst("^(?:\\[\\d+:\\d{2}(?:[.:]\\d+)?\\])+", ""))
-                .collect(java.util.stream.Collectors.joining("\n"))
-                .strip();
-            return lyrics.isEmpty() ? null : lyrics;
-        } catch (IOException e) {
-            LOG.debug("Unable to read local lyrics for media file {}", song.getId(), e);
-            return null;
-        }
+        MediaFile song = accessibleSong.song();
+        OpenSubsonicResponse res = createOpenSubsonicResponse();
+        res.setLyrics(LrcLyrics.structured(song, LrcLyrics.read(song)));
+        jaxbWriter.writeOpenSubsonicResponse(request, response, res);
     }
 
     @RequestMapping({ "/getLyrics", "/getLyrics.view" })
@@ -2945,6 +2942,11 @@ public class SubsonicRESTController {
 
     private Response createResponse() {
         return jaxbWriter.createResponse(true);
+    }
+
+    private OpenSubsonicResponse createOpenSubsonicResponse() {
+        return new OpenSubsonicResponse(jaxbWriter.getRestProtocolVersion(),
+                String.valueOf(buildInfoProvider.getLocalVersion()));
     }
 
     private void writeEmptyResponse(HttpServletRequest request, HttpServletResponse response) {

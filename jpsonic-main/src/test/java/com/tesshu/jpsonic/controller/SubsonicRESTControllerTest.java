@@ -53,6 +53,7 @@ import com.tesshu.jpsonic.feature.stream.StreamController;
 import com.tesshu.jpsonic.feature.upnp.UPnPSKeys;
 import com.tesshu.jpsonic.infrastructure.core.NeedsTranscode;
 import com.tesshu.jpsonic.infrastructure.locale.ServerLocaleManager;
+import com.tesshu.jpsonic.infrastructure.metadata.BuildInfoProvider;
 import com.tesshu.jpsonic.infrastructure.scanner.HttpSearchCriteriaDirector;
 import com.tesshu.jpsonic.infrastructure.scanner.MediaSearchProvider;
 import com.tesshu.jpsonic.infrastructure.scanner.WritableMediaFileService;
@@ -195,7 +196,7 @@ class SubsonicRESTControllerTest {
                     audioScrobblerService, podcastService, ratingService, mediaSearchProvider,
                     genreMasterProvider, internetRadioService, mediaFileDao, artistDao, albumDao,
                     bookmarkService, playQueueDao, mediaScannerService, airsonicLocaleResolver,
-                    director);
+                    director, mock(BuildInfoProvider.class));
         }
 
         @Test

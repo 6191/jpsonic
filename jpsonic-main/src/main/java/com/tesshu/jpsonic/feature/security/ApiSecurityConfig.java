@@ -83,6 +83,9 @@ public class ApiSecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR)
                 .permitAll()
 
+                .requestMatchers(RESTRequestParameterProcessingFilter.OPEN_SUBSONIC_DISCOVERY)
+                .permitAll()
+
                 // Permit all access to login, error pages and static resources
                 .requestMatchers("/recover*", "/accessDenied*", "/style/**", "/icons/**",
                         "/flash/**", "/script/**", "/login", "/login.view", "/error")
