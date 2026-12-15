@@ -65,6 +65,7 @@ public final class JAXBWriter {
 
     private final SettingsFacade settingsFacade;
     private final jakarta.xml.bind.JAXBContext jaxbContext;
+    private final jakarta.xml.bind.JAXBContext openSubsonicContext;
     private final DatatypeFactory datatypeFactory;
     private final String restProtocolVersion;
 
@@ -72,6 +73,7 @@ public final class JAXBWriter {
         this.settingsFacade = settingsFacade;
         try {
             jaxbContext = JAXBContext.newInstance(Response.class);
+            openSubsonicContext = JAXBContext.newInstance(OpenSubsonicResponse.class);
             datatypeFactory = DatatypeFactory.newInstance();
             restProtocolVersion = getRESTProtocolVersion();
         } catch (ExecutionException | JAXBException | DatatypeConfigurationException e) {
@@ -79,10 +81,10 @@ public final class JAXBWriter {
         }
     }
 
-    private Marshaller createXmlMarshaller() {
+    private Marshaller createXmlMarshaller(jakarta.xml.bind.JAXBContext context) {
         Marshaller marshaller;
         try {
-            marshaller = jaxbContext.createMarshaller();
+            marshaller = context.createMarshaller();
             marshaller.setProperty(Marshaller.JAXB_ENCODING, StandardCharsets.UTF_8.name());
             marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
             return marshaller;
@@ -91,14 +93,17 @@ public final class JAXBWriter {
         }
     }
 
-    private Marshaller createJsonMarshaller() {
+    private Marshaller createJsonMarshaller(jakarta.xml.bind.JAXBContext context) {
         try {
             Marshaller marshaller;
-            marshaller = jaxbContext.createMarshaller();
+            marshaller = context.createMarshaller();
             marshaller.setProperty(Marshaller.JAXB_ENCODING, StandardCharsets.UTF_8.name());
             marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
             marshaller.setProperty(MarshallerProperties.MEDIA_TYPE, "application/json");
             marshaller.setProperty(MarshallerProperties.JSON_INCLUDE_ROOT, true);
+            if (context == openSubsonicContext) {
+                marshaller.setProperty(MarshallerProperties.JSON_VALUE_WRAPPER, "value");
+            }
             return marshaller;
         } catch (JAXBException e) {
             throw new CompletionException(e);
@@ -128,7 +133,17 @@ public final class JAXBWriter {
 
     public void writeResponse(HttpServletRequest request, HttpServletResponse httpResponse,
             Response jaxbResponse) {
+        writeDocument(request, httpResponse, new ObjectFactory().createSubsonicResponse(jaxbResponse),
+                jaxbContext);
+    }
 
+    void writeOpenSubsonicResponse(HttpServletRequest request, HttpServletResponse httpResponse,
+            OpenSubsonicResponse response) {
+        writeDocument(request, httpResponse, response, openSubsonicContext);
+    }
+
+    private void writeDocument(HttpServletRequest request, HttpServletResponse httpResponse,
+            Object document, jakarta.xml.bind.JAXBContext context) {
         String format = getStringParameter(request, Attributes.Request.F.value(), "xml");
         String jsonpCallback = request.getParameter(Attributes.Request.CALLBACK.value());
         boolean json = "json".equals(format);
@@ -137,13 +152,13 @@ public final class JAXBWriter {
         Marshaller marshaller;
 
         if (json) {
-            marshaller = createJsonMarshaller();
+            marshaller = createJsonMarshaller(context);
             httpResponse.setContentType("application/json");
         } else if (jsonp) {
-            marshaller = createJsonMarshaller();
+            marshaller = createJsonMarshaller(context);
             httpResponse.setContentType("text/javascript");
         } else {
-            marshaller = createXmlMarshaller();
+            marshaller = createXmlMarshaller(context);
             httpResponse.setContentType("text/xml");
         }
 
@@ -154,7 +169,7 @@ public final class JAXBWriter {
             if (jsonp) {
                 writer.append(escape(jsonpCallback)).append('(');
             }
-            marshaller.marshal(new ObjectFactory().createSubsonicResponse(jaxbResponse), writer);
+            marshaller.marshal(document, writer);
             if (jsonp) {
                 writer.append(");");
             }

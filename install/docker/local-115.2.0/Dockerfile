@@ -13,12 +13,16 @@ RUN apk add --no-cache curl && \
       -o /deps/jakarta-servlet.jar
 
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/feature/security/ApiSecurityConfig.java /src/ApiSecurityConfig.java
+COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/feature/auth/rest/RESTRequestParameterProcessingFilter.java /src/
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/service/StatusService.java /src/StatusService.java
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/service/scrobbler/ListenBrainzScrobbler.java /src/ListenBrainzScrobbler.java
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/infrastructure/scanner/PodcastServiceImpl.java /src/PodcastServiceImpl.java
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/PodcastChannelController.java /src/
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/PodcastChannelsController.java /src/
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/SubsonicRESTController.java /src/
+COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/JAXBWriter.java /src/
+COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/OpenSubsonicResponse.java /src/
+COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/controller/LrcLyrics.java /src/
 COPY jpsonic-main/src/main/java/com/tesshu/jpsonic/persistence/api/entity/MediaFile.java /src/
 
 RUN mkdir -p /patch && \
@@ -26,12 +30,16 @@ RUN mkdir -p /patch && \
       -cp "/deps/classes:/deps/lib/*:/deps/jakarta-servlet.jar" \
       -d /patch \
       /src/ApiSecurityConfig.java \
+      /src/RESTRequestParameterProcessingFilter.java \
       /src/StatusService.java \
       /src/ListenBrainzScrobbler.java \
       /src/PodcastServiceImpl.java \
       /src/PodcastChannelController.java \
       /src/PodcastChannelsController.java \
       /src/SubsonicRESTController.java \
+      /src/JAXBWriter.java \
+      /src/OpenSubsonicResponse.java \
+      /src/LrcLyrics.java \
       /src/MediaFile.java
 
 COPY install/docker/local-115.2.0/PatchMediaFile.java install/docker/local-115.2.0/TestMediaFile.java /tools/

@@ -46,6 +46,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -63,6 +65,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * @author Sindre Mehus
  */
 public class RESTRequestParameterProcessingFilter extends OncePerRequestFilter {
+
+    public static final RequestMatcher OPEN_SUBSONIC_DISCOVERY = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/rest/getOpenSubsonicExtensions"),
+            PathPatternRequestMatcher.withDefaults().matcher("/rest/getOpenSubsonicExtensions.view"));
 
     private static final RequestMatcher REQUIRES_AUTHENTICATION_REQUEST_MATCHER = new RegexRequestMatcher(
             "/rest/.+", null);
@@ -84,7 +90,8 @@ public class RESTRequestParameterProcessingFilter extends OncePerRequestFilter {
 
     protected boolean requiresAuthentication(HttpServletRequest request,
             HttpServletResponse response) {
-        return REQUIRES_AUTHENTICATION_REQUEST_MATCHER.matches(request);
+        return !OPEN_SUBSONIC_DISCOVERY.matches(request)
+                && REQUIRES_AUTHENTICATION_REQUEST_MATCHER.matches(request);
     }
 
     @Override
